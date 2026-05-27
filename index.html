@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>V8发动机 · 智能客服助手</title>
+    <style>
+        :root {
+            --bg: #0b0b14;
+            --panel-bg: #13131f;
+            --chat-bg: #0f0f1a;
+            --border: #222235;
+            --text: #c8c8d8;
+            --text-light: #999;
+            --accent: #e63946;
+            --accent-light: #ff6b6b;
+            --bubble-user: #1a3a5c;
+            --bubble-bot: #1c1c2e;
+            --bubble-bot-border: #2a2a42;
+            --input-bg: #1a1a2a;
+            --quick-btn-bg: #1c1c32;
+            --quick-btn-hover: #282848;
+            --success: #10b981;
+            --warning: #f59e0b;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: var(--bg);
+            font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 16px;
+            background-image:
+                radial-gradient(ellipse at 40% 20%, rgba(230, 57, 70, 0.04) 0%, transparent 60%),
+                radial-gradient(ellipse at 70% 60%, rgba(59, 130, 246, 0.03) 0%, transparent 50%);
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 900px;
+            height: 92vh;
+            max-height: 800px;
+            display: flex;
+            flex-direction: column;
+            background: var(--panel-bg);
+            border-radius: 20px;
+            border: 1px solid var(--border);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.03);
+            overflow: hidden;
+        }
+
+        /* ========== 顶部标题栏 ========== */
+        .header {
+            background: #161625;
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+        .header .avatar {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #e63946, #ff6b6b);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+            color: #fff;
+            flex-shrink: 0;
+            box-shadow: 0 4px 15px rgba(230, 57, 70, 0.3);
+        }
+        .header .info {
+            flex: 1;
+            min-width: 0;
+        }
+        .header .name {
+            font-weight: 700;
+            font-size: 1rem;
+            color: #f0f0f5;
+            letter-spacing: 0.5px;
+        }
+        .header .name span {
+            background: linear-gradient(135deg, #e63946, #ff8c69);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .header .status {
+            font-size: 0.72rem;
+            color: #10b981;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .header .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #10b981;
+            box-shadow: 0 0 8px #10b981;
+            animation: dotPulse 2s infinite;
+        }
+        @keyframes dotPulse {
+            0%,
+            100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.4;
+            }
+        }
+        .header .actions {
+            display: flex;
+            gap: 6px;
+        }
+        .icon-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: #1e1e32;
+            border: 1px solid #2a2a42;
+            color: #aaa;
+            cursor: pointer;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+        .icon-btn:hover {
+            background: #2a2a44;
+            color: #fff;
+        }
+
+        /* ========== 聊天区域 ========== */
+        .chat-area {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            background: var(--chat-bg);
+            scroll-behavior: smooth;
+        }
+        .chat-area::-webkit-scrollbar {
+            width: 4px;
+        }
+        .chat-area::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .chat-area::-webkit-scrollbar-thumb {
+            background: #2a2a3a;
+            border-radius: 4px;
+        }
+
+        /* 消息气泡 */
+        .message {
+            display: flex;
+            gap: 8px;
+            max-width: 85%;
+            animation: msgIn 0.3s ease-out;
+        }
+        @keyframes msgIn {
+            from {
+                opacity: 0;
+                transform: translateY(12px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .message.bot {
+            align-self: flex-start;
+        }
+        .message.user {
+            align-self: flex-end;
+            flex-direction: row-reverse;
+        }
+        .message .msg-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+        }
+        .message.bot .msg-avatar {
+            background: #1e1e35;
+            color: #e63946;
+        }
+        .message.user .msg-avatar {
+            background: #1a3a5c;
+            color: #60a5fa;
+        }
+        .bubble {
+            padding: 10px 14px;
+            border-radius: 16px;
+            font-size: 0.88rem;
+            line-height: 1.55;
+            color: #d8d8e0;
+            word-break: break-word;
+        }
+        .message.bot .bubble {
+            background: var(--bubble-bot);
+            border: 1px solid var(--bubble-bot-border);
+            border-top-left-radius: 4px;
+        }
+        .message.user .bubble {
+            background: var(--bubble-user);
+            border-top-right-radius: 4px;
+            color: #e0e8f0;
+        }
+        .bubble .highlight {
+            color: #ff8c69;
+            font-weight: 600;
+        }
+        .bubble .code-inline {
+            background: #00000030;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 0.8rem;
+        }
+        .bubble ul {
+            margin: 6px 0 0 16px;
+            padding: 0;
+        }
+        .bubble li {
+            margin-bottom: 3px;
+        }
+
+        /* 快捷回复卡片 */
+        .quick-replies {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 0 4px;
+        }
+        .quick-reply-chip {
+            background: var(--quick-btn-bg);
+            border: 1px solid #2a2a44;
+            color: #c0c0d0;
+            padding: 8px 14px;
+            border-radius: 20px;
+            font-size: 0.78rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+            letter-spacing: 0.3px;
+        }
+        .quick-reply-chip:hover {
+            background: var(--quick-btn-hover);
+            border-color: #4a4a68;
+            color: #fff;
+        }
+        .quick-reply-chip:active {
+            transform: scale(0.96);
+            background: #3a3a58;
+        }
+
+        /* 输入区域 */
+        .input-area {
+            padding: 12px 18px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            background: #141422;
+            flex-shrink: 0;
+        }
+        .input-area input {
+            flex: 1;
+            background: var(--input-bg);
+            border: 1px solid #2a2a40;
+            border-radius: 24px;
+            padding: 11px 18px;
+            font-size: 0.9rem;
+            color: #e0e0e8;
+            outline: none;
+            transition: all 0.3s;
+            font-family: inherit;
+        }
+        .input-area input:focus {
+            border-color: #e63946;
+            box-shadow: 0 0 0 3px rgba(230, 57, 70, 0.1);
+        }
+        .input-area input::placeholder {
+            color: #555;
+        }
+        .send-btn {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            background: #e63946;
+            border: none;
+            color: #fff;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 16px rgba(230, 57, 70, 0.3);
+        }
+        .send-btn:hover {
+            background: #ff4757;
+            box-shadow: 0 6px 22px rgba(230, 57, 70, 0.45);
+            transform: translateY(-1px);
+        }
+        .send-btn:active {
+            transform: scale(0.94);
+        }
+
+        /* 响应式 */
+        @media (max-width: 600px) {
+            .app-container {
+                height: 100vh;
+                max-height: 100vh;
+                border-radius: 0;
+                border: none;
+            }
+            .message {
+                max-width: 92%;
+            }
+            .quick-reply-chip {
+                font-size: 0.72rem;
+                padding: 6px 11px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <!-- ========== 顶部栏 ========== -->
+        <div class="header">
+            <div class="avatar">🏎️</div>
+            <div class="info">
+                <div class="name"><span>V8</span> 发动机智能客服</div>
+                <div class="status"><span class="status-dot"></span>在线 · 随时解答</div>
+            </div>
+            <div class="actions">
+                <button class="icon-btn" title="刷新对话" onclick="resetChat()">↻</button>
+                <button class="icon-btn" title="关于" onclick="sendQuick('关于本客服')">ℹ️</button>
+            </div>
+        </div>
+
+        <!-- ========== 聊天区 ========== -->
+        <div class="chat-area" id="chatArea">
+            <!-- 初始欢迎消息 -->
+            <div class="message bot">
+                <div class="msg-avatar">🤖</div>
+                <div>
+                    <div class="bubble">
+                        👋 您好！我是<span class="highlight">V8发动机智能客服助手</span>。<br><br>
+                        我可以为您解答以下问题：<br>
+                        🔧 <b>结构组成</b> — 气缸体、曲轴、连杆、活塞等<br>
+                        ⚙️ <b>工作原理</b> — 四冲程循环、V型夹角<br>
+                        📊 <b>性能参数</b> — 马力、扭矩、排量<br>
+                        🛠️ <b>维护保养</b> — 机油更换、常见故障<br>
+                        📖 <b>技术知识</b> — 涡轮增压、燃油喷射<br><br>
+                        请点击下方快捷按钮，或直接输入您的问题！
+                    </div>
+                </div>
+            </div>
+            <!-- 快捷按钮 -->
+            <div class="quick-replies" id="quickReplies">
+                <span class="quick-reply-chip" data-q="V8发动机的结构组成">🔧 结构组成</span>
+                <span class="quick-reply-chip" data-q="V8发动机的工作原理">⚙️ 工作原理</span>
+                <span class="quick-reply-chip" data-q="V8发动机的性能参数">📊 性能参数</span>
+                <span class="quick-reply-chip" data-q="V8发动机的维护保养">🛠️ 维护保养</span>
+                <span class="quick-reply-chip" data-q="V8发动机的常见故障">⚠️ 常见故障</span>
+                <span class="quick-reply-chip" data-q="V8发动机的燃油经济性">⛽ 燃油经济性</span>
+                <span class="quick-reply-chip" data-q="V8与其他发动机的区别">🆚 对比区别</span>
+                <span class="quick-reply-chip" data-q="V8发动机的历史发展">📜 历史发展</span>
+            </div>
+        </div>
+
+        <!-- ========== 输入区 ========== -->
+        <div class="input-area">
+            <input type="text" id="userInput" placeholder="输入您的问题..." maxlength="200" autocomplete="off">
+            <button class="send-btn" id="sendBtn" title="发送">➤</button>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            // ============ DOM引用 ============
+            const chatArea = document.getElementById('chatArea');
+            const userInput = document.getElementById('userInput');
+            const sendBtn = document.getElementById('sendBtn');
+            const quickReplies = document.getElementById('quickReplies');
+
+            // ============ 知识库 ============
+            const knowledgeBase = {
+                // 结构组成
+                '结构组成': `V8发动机的核心结构包括：
+<br>🏗️ <b>气缸体</b> — V型排列的8个气缸，夹角通常为<b>90°</b>，分为左右两列（每列4缸）
+<br>🔩 <b>曲轴</b> — 将活塞的往复运动转化为旋转运动，V8曲轴有<b>4个曲柄销</b>，每个连接2个连杆
+<br>🔗 <b>连杆</b> — 连接活塞与曲轴，传递爆发压力
+<br>🧲 <b>活塞</b> — 在气缸内往复运动，承受燃气压力
+<br>🪨 <b>气缸盖</b> — 位于气缸顶部，包含进排气道、气门和火花塞
+<br>⚡ <b>火花塞</b> — 点燃混合气，每缸1个共8个
+<br>🔄 <b>凸轮轴</b> — 控制气门开闭时机
+<br>🛢️ <b>油底壳</b> — 存储机油，位于发动机底部`,
+
+                // 工作原理
+                '工作原理': `V8发动机遵循<b>四冲程循环</b>（奥托循环）：
+<br><br>🔵 <b>1. 进气冲程</b> — 活塞下行，进气门打开，吸入空气与燃油混合气
+<br>🟠 <b>2. 压缩冲程</b> — 活塞上行，气门关闭，混合气被压缩至1/8~1/12体积
+<br>🔴 <b>3. 做功冲程</b> — 火花塞点火，燃气爆发推动活塞下行，产生动力
+<br>⚫ <b>4. 排气冲程</b> — 活塞上行，排气门打开，排出废气
+<br><br>🔥 <b>点火顺序</b>：典型V8点火顺序为 <span class="code-inline">1-8-4-3-6-5-7-2</span>，每<b>90°</b>曲轴转角有一次点火，运转平顺。
+<br>🔀 <b>V型90°夹角</b>天然平衡了一阶和二阶惯性力，振动小、运转平稳。`,
+
+                // 性能参数
+                '性能参数': `V8发动机的典型性能参数范围：
+<br>📏 <b>排量</b>：通常 4.0L ~ 7.0L（乘用车），大型商用车可达10L+
+<br>🐴 <b>马力</b>：300HP ~ 800HP（自然吸气），涡轮增压可达1000HP+
+<br>🔧 <b>扭矩</b>：400Nm ~ 900Nm，峰值通常在3500~5000 RPM
+<br>🔄 <b>红线转速</b>：6000~7500 RPM（高性能版可达9000+）
+<br>⚖️ <b>压缩比</b>：9:1 ~ 12:1（自然吸气），涡轮增压略低
+<br>⛽ <b>燃油类型</b>：汽油（为主），也有柴油V8
+<br><br>🏆 代表机型：法拉利F154、通用LS系列、福特Coyote 5.0L、奔驰M177`,
+
+                // 维护保养
+                '维护保养': `V8发动机的维护保养要点：
+<br>🛢️ <b>机油更换</b> — 每5000~10000公里更换全合成机油，V8通常需要6~8升机油
+<br>🔌 <b>火花塞</b> — 每4~8万公里检查更换，8个火花塞需同时更换
+<br>🔗 <b>正时链条/皮带</b> — 每8~15万公里检查，异响需及时更换
+<br>💨 <b>空气滤清器</b> — 每1~2万公里更换
+<br>🧊 <b>冷却液</b> — 每2年或4万公里更换
+<br>🔍 <b>定期检查</b>：机油液位、冷却液液位、皮带磨损、漏油痕迹
+<br>⚠️ <b>注意</b>：V8发动机结构复杂，维修工时费较高，建议在专业维修店保养`,
+
+                // 常见故障
+                '常见故障': `V8发动机常见故障及原因：
+<br>⚠️ <b>烧机油</b> — 活塞环磨损、气门油封老化，排气冒蓝烟
+<br>💥 <b>敲缸异响</b> — 积碳过多、燃油标号过低、点火提前角过大
+<br>🔧 <b>正时链条异响</b> — 张紧器失效、链条拉长，冷启动明显
+<br>⚡ <b>缺火/抖动</b> — 火花塞老化、点火线圈故障、喷油嘴堵塞
+<br>🌡️ <b>过热</b> — 冷却液泄漏、水泵故障、节温器卡滞
+<br>🛢️ <b>油压过低</b> — 机油泵磨损、机油滤清器堵塞、油道堵塞
+<br>💨 <b>排气冒黑烟</b> — 混合气过浓、氧传感器故障
+<br><br>🔍 诊断建议：使用OBD-II诊断仪读取故障码，逐缸断火测试定位问题气缸。`,
+
+                // 燃油经济性
+                '燃油经济性': `V8发动机的燃油经济性分析：
+<br>⛽ <b>典型油耗</b>：市区15~20L/100km，高速9~13L/100km
+<br>💡 <b>节油技术</b>：
+<br>  • <b>可变排量技术</b>（如通用AFM/DOD）— 低负载时关闭4个气缸
+<br>  • <b>缸内直喷</b> — 提高燃烧效率
+<br>  • <b>涡轮增压+ downsizing</b> — 小排量V8搭配涡轮
+<br>  • <b>启停系统</b> — 怠速时自动熄火
+<br>📉 相比4缸机，V8油耗高30%~60%，但动力输出更充沛平顺。
+<br>🌱 现代V8配合48V轻混系统，可降低油耗10%~15%。`,
+
+                // 对比区别
+                '对比区别': `V8与其他发动机的对比：
+<br>🆚 <b>V8 vs V6</b>：V8多2个气缸，排量更大，动力更强，运转更平顺（90°夹角天然平衡），但油耗更高、体积更大
+<br>🆚 <b>V8 vs 直列6缸</b>：直6天然平衡优于V8，但长度更长；V8更紧凑、宽度更小，适合纵置布局
+<br>🆚 <b>V8 vs V12</b>：V12更平顺、动力更强，但体积巨大、成本极高；V8是性能与实用的最佳平衡点
+<br>🆚 <b>V8 vs W12</b>：W12结构更紧凑但更复杂，V8维护成本更低
+<br><br>🏆 V8被誉为"黄金排量"，在性能、平顺性和成本间取得最佳平衡。`,
+
+                // 历史发展
+                '历史发展': `V8发动机的历史里程碑：
+<br>📜 <b>1902年</b> — 法国Antoinette首次设计V8（用于航空）
+<br>🚗 <b>1914年</b> — 凯迪拉克推出首款量产V8汽车
+<br>🇺🇸 <b>1932年</b> — 福特推出平头V8，让V8走入大众市场
+<br>🏁 <b>1960s</b> — 美国肌肉车黄金时代，V8成为性能象征
+<br>🇪🇺 <b>1970s</b> — 欧洲厂商（法拉利、奔驰）发展高性能V8
+<br>💻 <b>1990s</b> — 电子燃油喷射、可变气门正时普及
+<br>🌱 <b>2010s至今</b> — 涡轮增压、混合动力、可变排量技术
+<br><br>从航空到汽车，V8发动机走过了<b>120年</b>历史，至今仍是性能车的灵魂。`,
+
+                // 默认问候
+                '关于本客服': `🤖 <b>关于V8智能客服</b>
+<br><br>我是专为V8发动机构建的智能问答助手，知识库涵盖：
+<br>✅ 结构组成 ✅ 工作原理 ✅ 性能参数
+<br>✅ 维护保养 ✅ 常见故障 ✅ 燃油经济性
+<br>✅ 对比区别 ✅ 历史发展
+<br><br>💡 您可以直接输入问题，如"V8的油耗多少？"、"如何保养V8发动机？"等，我会尽力解答！`,
+
+                'default': `感谢您的提问！关于"<span class="highlight">$query</span>"，我目前的知识库可能无法完全覆盖。
+<br><br>您可以尝试询问以下话题：
+<br>🔧 结构组成 ⚙️ 工作原理 📊 性能参数
+<br>🛠️ 维护保养 ⚠️ 常见故障 ⛽ 燃油经济性
+<br>🆚 对比区别 📜 历史发展
+<br><br>或者换个方式提问，我会尽力帮您解答！`
+            };
+
+            // ============ 智能匹配函数 ============
+            function findBestMatch(query) {
+                const q = query.toLowerCase().trim();
+
+                // 关键词匹配规则
+                const rules = [
+                    { keys: ['结构', '组成', '构造', '部件', '零件', '包含', '气缸体', '曲轴', '连杆', '活塞', '气缸盖', '油底壳',
+                            '凸轮轴', '火花塞'
+                        ], topic: '结构组成' },
+                    { keys: ['原理', '工作', '四冲程', '循环', '进气', '压缩', '做功', '排气', '点火', '冲程', '运转', '燃烧'],
+                        topic: '工作原理' },
+                    { keys: ['性能', '参数', '马力', '扭矩', '排量', '红线', '转速', '功率', '压缩比', '多少匹', '多大排量'],
+                        topic: '性能参数' },
+                    { keys: ['维护', '保养', '机油', '更换', '多久', '公里', '检查', '滤清器', '冷却液', '正时', '皮带', '火花塞更换'],
+                        topic: '维护保养' },
+                    { keys: ['故障', '问题', '坏', '修', '异响', '烧机油', '抖动', '过热', '缺火', '冒烟', '油压', '敲缸'],
+                        topic: '常见故障' },
+                    { keys: ['油耗', '燃油', '经济', '省油', '费油', '油费', '百公里', '耗油', '节油'], topic: '燃油经济性' },
+                    { keys: ['区别', '对比', '比较', '差异', 'v6', 'v12', '直列', 'w12', '哪个好', '差别'], topic: '对比区别' },
+                    { keys: ['历史', '发展', '起源', '什么时候', '谁发明', '里程碑', '年代', '过去', '进化'], topic: '历史发展' },
+                    { keys: ['你好', '嗨', 'hi', 'hello', '在吗', '你是谁', '帮助', 'help', '功能', '能做什么'],
+                    topic: '关于本客服' },
+                ];
+
+                for (const rule of rules) {
+                    for (const key of rule.keys) {
+                        if (q.includes(key)) {
+                            return rule.topic;
+                        }
+                    }
+                }
+
+                // 模糊匹配：计算与各话题关键词的重叠度
+                let bestTopic = 'default';
+                let bestScore = 0;
+                const allTopics = ['结构组成', '工作原理', '性能参数', '维护保养', '常见故障', '燃油经济性', '对比区别', '历史发展'];
+                for (const topic of allTopics) {
+                    const content = knowledgeBase[topic].toLowerCase();
+                    let score = 0;
+                    const words = q.split(/[\s,，。？?！!]+/);
+                    for (const word of words) {
+                        if (word.length >= 2 && content.includes(word)) {
+                            score += word.length;
+                        }
+                    }
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestTopic = topic;
+                    }
+                }
+                return bestScore > 4 ? bestTopic : 'default';
+            }
+
+            function getResponse(query) {
+                const topic = findBestMatch(query);
+                if (topic === 'default') {
+                    return knowledgeBase['default'].replace('$query', query);
+                }
+                return knowledgeBase[topic];
+            }
+
+            // ============ 消息渲染 ============
+            function addMessage(text, type = 'bot') {
+                const msgDiv = document.createElement('div');
+                msgDiv.className = `message ${type}`;
+                const avatarEmoji = type === 'bot' ? '🤖' : '👤';
+                msgDiv.innerHTML = `
+                    <div class="msg-avatar">${avatarEmoji}</div>
+                    <div class="bubble">${text}</div>
+                `;
+                // 插入到快捷回复区域之前
+                const quickDiv = document.getElementById('quickReplies');
+                if (quickDiv && type === 'bot') {
+                    chatArea.insertBefore(msgDiv, quickDiv);
+                } else if (quickDiv && type === 'user') {
+                    chatArea.insertBefore(msgDiv, quickDiv);
+                } else {
+                    chatArea.appendChild(msgDiv);
+                }
+                // 滚动到底部
+                chatArea.scrollTop = chatArea.scrollHeight;
+            }
+
+            function addQuickRepliesRow() {
+                // 检查是否已有快捷回复，有则不移除（保留在底部）
+                const existing = document.getElementById('quickReplies');
+                if (!existing) {
+                    const qrDiv = document.createElement('div');
+                    qrDiv.className = 'quick-replies';
+                    qrDiv.id = 'quickReplies';
+                    const chips = [
+                        { q: 'V8发动机的结构组成', label: '🔧 结构组成' },
+                        { q: 'V8发动机的工作原理', label: '⚙️ 工作原理' },
+                        { q: 'V8发动机的性能参数', label: '📊 性能参数' },
+                        { q: 'V8发动机的维护保养', label: '🛠️ 维护保养' },
+                        { q: 'V8发动机的常见故障', label: '⚠️ 常见故障' },
+                        { q: 'V8发动机的燃油经济性', label: '⛽ 燃油经济性' },
+                        { q: 'V8与其他发动机的区别', label: '🆚 对比区别' },
+                        { q: 'V8发动机的历史发展', label: '📜 历史发展' },
+                    ];
+                    chips.forEach(c => {
+                        const span = document.createElement('span');
+                        span.className = 'quick-reply-chip';
+                        span.textContent = c.label;
+                        span.setAttribute('data-q', c.q);
+                        span.addEventListener('click', () => sendQuick(c.q));
+                        qrDiv.appendChild(span);
+                    });
+                    chatArea.appendChild(qrDiv);
+                }
+            }
+
+            function sendQuick(query) {
+                addMessage(query, 'user');
+                // 模拟短暂延迟
+                setTimeout(() => {
+                    const response = getResponse(query);
+                    addMessage(response, 'bot');
+                }, 300);
+            }
+
+            function sendMessage() {
+                const query = userInput.value.trim();
+                if (!query) return;
+                addMessage(query, 'user');
+                userInput.value = '';
+                setTimeout(() => {
+                    const response = getResponse(query);
+                    addMessage(response, 'bot');
+                }, 300);
+            }
+
+            function resetChat() {
+                // 清空聊天区域，恢复初始状态
+                chatArea.innerHTML = '';
+                const welcomeMsg = document.createElement('div');
+                welcomeMsg.className = 'message bot';
+                welcomeMsg.innerHTML = `
+                    <div class="msg-avatar">🤖</div>
+                    <div>
+                        <div class="bubble">
+                            👋 您好！我是<span class="highlight">V8发动机智能客服助手</span>。<br><br>
+                            我可以为您解答以下问题：<br>
+                            🔧 <b>结构组成</b> — 气缸体、曲轴、连杆、活塞等<br>
+                            ⚙️ <b>工作原理</b> — 四冲程循环、V型夹角<br>
+                            📊 <b>性能参数</b> — 马力、扭矩、排量<br>
+                            🛠️ <b>维护保养</b> — 机油更换、常见故障<br>
+                            📖 <b>技术知识</b> — 涡轮增压、燃油喷射<br><br>
+                            请点击下方快捷按钮，或直接输入您的问题！
+                        </div>
+                    </div>
+                `;
+                chatArea.appendChild(welcomeMsg);
+                addQuickRepliesRow();
+                chatArea.scrollTop = 0;
+            }
+
+            // ============ 事件绑定 ============
+            sendBtn.addEventListener('click', sendMessage);
+            userInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            });
+
+            // 初始快捷按钮事件委托
+            chatArea.addEventListener('click', (e) => {
+                if (e.target.classList.contains('quick-reply-chip')) {
+                    const q = e.target.getAttribute('data-q');
+                    if (q) sendQuick(q);
+                }
+            });
+
+            // 初始化
+            addQuickRepliesRow();
+
+            console.log('🏎️  V8发动机智能客服已就绪');
+            console.log('   💬 可直接输入问题或点击快捷按钮');
+            console.log('   📚 知识库涵盖：结构/原理/性能/保养/故障/油耗/对比/历史');
+        })();
+    </script>
+</body>
+</html>
